@@ -14,10 +14,23 @@ const LANGUAGES = [
     "PHP",
 ];
 
+const PROJECT_TYPES = [
+    "Web Framework",
+    "CLI Tool",
+    "Machine Learning",
+    "Game Development",
+    "Database",
+    "DevOps",
+    "API / Backend",
+    "Testing",
+];
+
 export default function RepoFinderPage() {
     const [language, setLanguage] = useState("");
+    const [projectType, setProjectType] = useState("");
     const [repo, setRepo] = useState(null);
     const [status, setStatus] = useState("empty"); // empty | loading | success | error
+    const [errorMessage, setErrorMessage] = useState("");
     const [history, setHistory] = useState([]);
     const [historyLoading, setHistoryLoading] = useState(true);
     const { user, logout } = useAuth();
@@ -27,8 +40,7 @@ export default function RepoFinderPage() {
             const res = await apiClient.get("/api/history");
             setHistory(res.data);
         } catch {
-            // Silently ignore — history is a secondary feature, shouldn't
-            // block the main repo-finder experience if it fails to load.
+            // History is secondary — don't block the main experience if it fails.
         } finally {
             setHistoryLoading(false);
         }
@@ -38,33 +50,45 @@ export default function RepoFinderPage() {
         fetchHistory();
     }, []);
 
-    const fetchRandomRepo = async (lang) => {
+    const fetchRandomRepo = async (lang, type) => {
         setStatus("loading");
         try {
             const res = await apiClient.get("/api/random-repo", {
-                params: { language: lang },
+                params: { language: lang, project_type: type },
             });
             setRepo(res.data);
             setStatus("success");
-            fetchHistory(); // refresh history since a new entry was just saved
-        } catch {
+            fetchHistory();
+        } catch (err) {
+            setErrorMessage(err.response?.data?.error || "Error fetching repositories");
             setStatus("error");
         }
     };
 
-    const handleLanguageChange = (e) => {
-        const lang = e.target.value;
-        setLanguage(lang);
-        if (lang) {
-            fetchRandomRepo(lang);
+    // Only search once BOTH filters are selected
+    const maybeFetch = (lang, type) => {
+        if (lang && type) {
+            fetchRandomRepo(lang, type);
         } else {
             setStatus("empty");
             setRepo(null);
         }
     };
 
-    const handleRetry = () => fetchRandomRepo(language);
-    const handleRefresh = () => fetchRandomRepo(language);
+    const handleLanguageChange = (e) => {
+        const lang = e.target.value;
+        setLanguage(lang);
+        maybeFetch(lang, projectType);
+    };
+
+    const handleProjectTypeChange = (e) => {
+        const type = e.target.value;
+        setProjectType(type);
+        maybeFetch(language, type);
+    };
+
+    const handleRetry = () => fetchRandomRepo(language, projectType);
+    const handleRefresh = () => fetchRandomRepo(language, projectType);
 
     const formatDate = (isoString) => {
         const date = new Date(isoString);
@@ -86,18 +110,29 @@ export default function RepoFinderPage() {
                 </div>
             </header>
 
-            <select value={language} onChange={handleLanguageChange}>
-                <option value="">Select a Language</option>
-                {LANGUAGES.map((lang) => (
-                    <option key={lang} value={lang}>
-                        {lang}
-                    </option>
-                ))}
-            </select>
+            <div className="finder-filters">
+                <select value={language} onChange={handleLanguageChange}>
+                    <option value="">Select a Language</option>
+                    {LANGUAGES.map((lang) => (
+                        <option key={lang} value={lang}>
+                            {lang}
+                        </option>
+                    ))}
+                </select>
+
+                <select value={projectType} onChange={handleProjectTypeChange}>
+                    <option value="">Select a Project Type</option>
+                    {PROJECT_TYPES.map((type) => (
+                        <option key={type} value={type}>
+                            {type}
+                        </option>
+                    ))}
+                </select>
+            </div>
 
             {status === "empty" && (
                 <div className="finder-panel finder-empty">
-                    Please select a language
+                    Please select a language and a project type
                 </div>
             )}
 
@@ -109,7 +144,7 @@ export default function RepoFinderPage() {
 
             {status === "error" && (
                 <div className="finder-panel finder-error-wrap">
-                    <p className="finder-error">Error fetching repositories</p>
+                    <p className="finder-error">{errorMessage}</p>
                     <button className="finder-retry" onClick={handleRetry}>
                         Click to retry
                     </button>
@@ -127,6 +162,9 @@ export default function RepoFinderPage() {
                     <div className="repo-meta">
                         <span className="repo-lang">
                             <span className="lang-dot amber" /> {repo.language}
+                        </span>
+                        <span className="repo-lang">
+                            <span className="lang-dot violet" /> {repo.project_type}
                         </span>
                         <span>★ {repo.stars.toLocaleString()}</span>
                     </div>
@@ -148,7 +186,7 @@ export default function RepoFinderPage() {
 
                 {!historyLoading && history.length === 0 && (
                     <p className="history-empty">
-                        No searches yet — pick a language above to get started.
+                        No searches yet — pick a language and project type above to get started.
                     </p>
                 )}
 
@@ -167,6 +205,9 @@ export default function RepoFinderPage() {
                                 <div className="history-item-meta">
                                     <span className="repo-lang">
                                         <span className="lang-dot violet" /> {item.language}
+                                    </span>
+                                    <span className="repo-lang">
+                                        <span className="lang-dot green" /> {item.project_type}
                                     </span>
                                     <span>★ {item.repo_stars?.toLocaleString()}</span>
                                     <span className="history-date">{formatDate(item.viewed_at)}</span>

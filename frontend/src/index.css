@@ -331,6 +331,16 @@ body {
   color: var(--text);
 }
 
+.finder-filters {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.finder-filters select {
+  margin-bottom: 0;
+}
+
 .finder-page select {
   width: 100%;
   background: var(--surface);

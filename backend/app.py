@@ -18,6 +18,7 @@ CORS(
     origins=["http://localhost:5173", "https://github-random-repo-frontend.vercel.app"],
 )
 
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
@@ -107,9 +108,6 @@ def login():
         return jsonify({"error": "Invalid credentials"}), 401
 
 
-GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
-
-
 def get_user_scoped_client(token):
     """Creates a Supabase client that acts AS the authenticated user,
     so Row Level Security policies apply correctly (instead of using
@@ -119,25 +117,41 @@ def get_user_scoped_client(token):
     return client
 
 
+PROJECT_TYPE_TOPICS = {
+    "Web Framework": "web-framework",
+    "CLI Tool": "cli",
+    "Machine Learning": "machine-learning",
+    "Game Development": "game-engine",
+    "Database": "database",
+    "DevOps": "devops",
+    "API / Backend": "api",
+    "Testing": "testing",
+}
+
+
 @app.route("/api/random-repo", methods=["GET"])
 @require_auth
 def random_repo():
     language = request.args.get("language")
-    if not language:
-        return jsonify({"error": "Language parameter is required"}), 400
+    project_type = request.args.get("project_type")
+
+    if not language or not project_type:
+        return jsonify({"error": "Language and project type are required"}), 400
+
+    topic = PROJECT_TYPE_TOPICS.get(project_type)
+    if not topic:
+        return jsonify({"error": "Invalid project type"}), 400
 
     headers = {"Accept": "application/vnd.github+json"}
     if GITHUB_TOKEN:
         headers["Authorization"] = f"Bearer {GITHUB_TOKEN}"
 
-    # Pick a random page among the top results, so we don't always
-    # return the single most-starred repo for that language
     params = {
-        "q": f"language:{language}",
+        "q": f"language:{language} topic:{topic}",
         "sort": "stars",
         "order": "desc",
         "per_page": 30,
-        "page": random.randint(1, 10),
+        "page": random.randint(1, 5),
     }
 
     try:
@@ -152,7 +166,14 @@ def random_repo():
         return jsonify({"error": "Error fetching repositories from GitHub"}), 502
 
     if not items:
-        return jsonify({"error": "No repositories found for this language"}), 404
+        return (
+            jsonify(
+                {
+                    "error": f"No repositories found for {language} + {project_type}. Try a different combination."
+                }
+            ),
+            404,
+        )
 
     repo = random.choice(items)
     repo_data = {
@@ -161,15 +182,16 @@ def random_repo():
         "description": repo.get("description"),
         "stars": repo["stargazers_count"],
         "language": language,
+        "project_type": project_type,
     }
 
-    # Save this result to the user's search history
     token = request.headers.get("Authorization").split(" ")[1]
     user_supabase = get_user_scoped_client(token)
     user_supabase.table("search_history").insert(
         {
             "user_id": request.user.id,
             "language": language,
+            "project_type": project_type,
             "repo_name": repo_data["name"],
             "repo_url": repo_data["url"],
             "repo_description": repo_data["description"],

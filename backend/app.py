@@ -176,6 +176,7 @@ def random_repo():
         )
 
     repo = random.choice(items)
+
     repo_data = {
         "name": repo["full_name"],
         "url": repo["html_url"],
@@ -183,6 +184,8 @@ def random_repo():
         "stars": repo["stargazers_count"],
         "language": language,
         "project_type": project_type,
+        "open_issues": repo.get("open_issues_count"),
+        "last_updated": repo.get("pushed_at"),
     }
 
     token = request.headers.get("Authorization").split(" ")[1]

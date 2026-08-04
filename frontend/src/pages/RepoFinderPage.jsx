@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -106,6 +107,7 @@ export default function RepoFinderPage() {
                 <h1>GitHub Repository Finder</h1>
                 <div className="finder-user">
                     <span>{user?.email}</span>
+                    <Link to="/stats" className="stats-link">Stats</Link>
                     <button onClick={logout}>Log Out</button>
                 </div>
             </header>
@@ -167,6 +169,10 @@ export default function RepoFinderPage() {
                             <span className="lang-dot violet" /> {repo.project_type}
                         </span>
                         <span>★ {repo.stars.toLocaleString()}</span>
+                    </div>
+                    <div className="repo-extra-meta">
+                        <span>⚠️ {repo.open_issues ?? "—"} open issues</span>
+                        <span>🕒 Updated {formatDate(repo.last_updated)}</span>
                     </div>
                 </div>
             )}

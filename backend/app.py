@@ -221,5 +221,63 @@ def history():
     return jsonify(result.data), 200
 
 
+@app.route("/api/favorites", methods=["GET"])
+@require_auth
+def get_favorites():
+    token = request.headers.get("Authorization").split(" ")[1]
+    user_supabase = get_user_scoped_client(token)
+
+    result = (
+        user_supabase.table("favorites")
+        .select("*")
+        .order("created_at", desc=True)
+        .execute()
+    )
+    return jsonify(result.data), 200
+
+
+@app.route("/api/favorites", methods=["POST"])
+@require_auth
+def add_favorite():
+    data = request.get_json()
+    required_fields = ["repo_name", "repo_url", "language", "project_type"]
+    if not all(data.get(field) for field in required_fields):
+        return jsonify({"error": "Missing required repo data"}), 400
+
+    token = request.headers.get("Authorization").split(" ")[1]
+    user_supabase = get_user_scoped_client(token)
+
+    try:
+        result = (
+            user_supabase.table("favorites")
+            .insert(
+                {
+                    "user_id": request.user.id,
+                    "repo_name": data["repo_name"],
+                    "repo_url": data["repo_url"],
+                    "repo_description": data.get("repo_description"),
+                    "repo_stars": data.get("repo_stars"),
+                    "language": data["language"],
+                    "project_type": data["project_type"],
+                }
+            )
+            .execute()
+        )
+        return jsonify(result.data[0]), 201
+    except Exception as e:
+        # Most likely cause: duplicate favorite (unique constraint)
+        return jsonify({"error": "This repo is already in your favorites"}), 409
+
+
+@app.route("/api/favorites/<favorite_id>", methods=["DELETE"])
+@require_auth
+def remove_favorite(favorite_id):
+    token = request.headers.get("Authorization").split(" ")[1]
+    user_supabase = get_user_scoped_client(token)
+
+    user_supabase.table("favorites").delete().eq("id", favorite_id).execute()
+    return jsonify({"message": "Favorite removed"}), 200
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

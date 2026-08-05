@@ -34,6 +34,8 @@ export default function RepoFinderPage() {
     const [errorMessage, setErrorMessage] = useState("");
     const [history, setHistory] = useState([]);
     const [historyLoading, setHistoryLoading] = useState(true);
+    const [favoriteState, setFavoriteState] = useState("idle"); // idle | saving | saved | error
+    const [favoriteIds, setFavoriteIds] = useState(new Set()); // repo_names already favorited
     const { user, logout } = useAuth();
 
     const fetchHistory = async () => {
@@ -47,12 +49,23 @@ export default function RepoFinderPage() {
         }
     };
 
+    const fetchFavoriteNames = async () => {
+        try {
+            const res = await apiClient.get("/api/favorites");
+            setFavoriteIds(new Set(res.data.map((f) => f.repo_name)));
+        } catch {
+            // Non-critical — worst case the button just doesn't show "saved" state
+        }
+    };
+
     useEffect(() => {
         fetchHistory();
+        fetchFavoriteNames();
     }, []);
 
     const fetchRandomRepo = async (lang, type) => {
         setStatus("loading");
+        setFavoriteState("idle");
         try {
             const res = await apiClient.get("/api/random-repo", {
                 params: { language: lang, project_type: type },
@@ -91,6 +104,33 @@ export default function RepoFinderPage() {
     const handleRetry = () => fetchRandomRepo(language, projectType);
     const handleRefresh = () => fetchRandomRepo(language, projectType);
 
+    const handleSaveFavorite = async () => {
+        if (!repo) return;
+        setFavoriteState("saving");
+        try {
+            await apiClient.post("/api/favorites", {
+                repo_name: repo.name,
+                repo_url: repo.url,
+                repo_description: repo.description,
+                repo_stars: repo.stars,
+                language: repo.language,
+                project_type: repo.project_type,
+            });
+            setFavoriteIds((prev) => new Set(prev).add(repo.name));
+            setFavoriteState("saved");
+        } catch (err) {
+            // 409 means it was already saved — treat that as success too
+            if (err.response?.status === 409) {
+                setFavoriteIds((prev) => new Set(prev).add(repo.name));
+                setFavoriteState("saved");
+            } else {
+                setFavoriteState("error");
+            }
+        }
+    };
+
+    const isCurrentRepoFavorited = repo && favoriteIds.has(repo.name);
+
     const formatDate = (isoString) => {
         const date = new Date(isoString);
         return date.toLocaleString(undefined, {
@@ -107,6 +147,7 @@ export default function RepoFinderPage() {
                 <h1>GitHub Repository Finder</h1>
                 <div className="finder-user">
                     <span>{user?.email}</span>
+                    <Link to="/favorites" className="stats-link">Favorites</Link>
                     <Link to="/stats" className="stats-link">Stats</Link>
                     <button onClick={logout}>Log Out</button>
                 </div>
@@ -159,6 +200,14 @@ export default function RepoFinderPage() {
                         <a href={repo.url} target="_blank" rel="noreferrer" className="repo-name">
                             {repo.name} ↗
                         </a>
+                        <button
+                            className={`favorite-btn ${isCurrentRepoFavorited ? "favorited" : ""}`}
+                            onClick={handleSaveFavorite}
+                            disabled={favoriteState === "saving" || isCurrentRepoFavorited}
+                            title={isCurrentRepoFavorited ? "Saved to favorites" : "Save to favorites"}
+                        >
+                            {isCurrentRepoFavorited ? "★ Saved" : "☆ Save"}
+                        </button>
                     </div>
                     <p className="repo-description">{repo.description || "No description provided."}</p>
                     <div className="repo-meta">

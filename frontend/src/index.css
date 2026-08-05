@@ -630,3 +630,75 @@ body {
   letter-spacing: 0.04em;
   margin: 0 0 16px;
 }
+
+/* ---------- Favorites ---------- */
+
+.repo-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.favorite-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--surface-border);
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.favorite-btn:hover:not(:disabled) {
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.favorite-btn.favorited {
+  background: rgba(227, 179, 65, 0.12);
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+  cursor: default;
+}
+
+.favorite-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.favorite-item {
+  padding: 16px 4px;
+}
+
+.favorite-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.favorite-remove-btn {
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--error-text);
+  color: var(--error-text);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.favorite-remove-btn:hover:not(:disabled) {
+  background: rgba(242, 160, 160, 0.1);
+}
+
+.favorite-item .repo-description {
+  margin: 8px 0;
+}
